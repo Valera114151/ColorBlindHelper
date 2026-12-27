@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Помощь дальтоникам — коррекция и распознавание цветов</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: sans-serif;
+            max-width: 1120px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+            color: #1f2937;
+            background: #f3f6fb;
+        }
+        h1 { margin-bottom: 0.25rem; }
+        .subtitle { color: #4b5563; margin-top: 0; }
+        .panel {
+            background: #ffffff;
+            border: 1px solid #d9e2ef;
+            border-radius: 10px;
+            padding: 1rem 1.2rem;
+            margin-bottom: 1.2rem;
+        }
+        .row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            align-items: center;
+        }
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            min-width: 200px;
+        }
+        label { font-size: 0.9rem; color: #374151; }
+        select, button, input[type="file"] {
+            padding: 0.45rem 0.7rem;
+            font-size: 0.95rem;
+            border-radius: 6px;
+            border: 1px solid #b8c4d6;
+            background: #ffffff;
+        }
+        button {
+            cursor: pointer;
+            background: #1d4ed8;
+            color: #ffffff;
+            border-color: #1d4ed8;
+        }
+        button:disabled { opacity: 0.5; cursor: default; }
+        input[type="range"] { width: 190px; }
+        .workspace {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 1.2rem;
+            align-items: start;
+        }
+        @media (max-width: 860px) {
+            .workspace { grid-template-columns: 1fr; }
+        }
+        .canvas-wrap {
+            background: #ffffff;
+            border: 1px solid #d9e2ef;
+            border-radius: 10px;
+            padding: 0.8rem;
+            text-align: center;
+            overflow: auto;
+        }
+        #viewCanvas {
+            max-width: 100%;
+            height: auto;
+            cursor: crosshair;
+            display: block;
+            margin: 0 auto;
+        }
+        .inspector {
+            background: #ffffff;
+            border: 1px solid #d9e2ef;
+            border-radius: 10px;
+            padding: 1rem;
+            position: sticky;
+            top: 1rem;
+        }
+        .swatches {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.6rem;
+            margin-bottom: 0.75rem;
+        }
+        .swatch-box {
+            text-align: center;
+            font-size: 0.78rem;
+            color: #4b5563;
+        }
+        .swatch {
+            width: 100%;
+            height: 62px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            margin-bottom: 0.25rem;
+        }
+        .color-name {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin: 0.2rem 0 0.4rem;
+        }
+        .meta { font-size: 0.9rem; color: #374151; line-height: 1.55; }
+        .hint { font-size: 0.82rem; color: #6b7280; margin-top: 0.6rem; }
+        canvas#origCanvas { display: none; }
+    </style>
+</head>
+<body>
+    <h1>Помощь дальтоникам</h1>
+    <p class="subtitle">Физиологичная цветокоррекция и определение настоящих цветов для людей с нарушениями цветового зрения.</p>
+
+    <div class="panel">
+        <div class="row">
+            <div class="field">
+                <label>1. Изображение</label>
+                <input type="file" id="fileInput" accept="image/png,image/jpeg,image/bmp,image/gif,image/webp">
+            </div>
+            <div class="field">
+                <label>2. Ваш тип зрения</label>
+                <select id="typeSelect">
+                    <option value="protan">Протанопия (нет L-колбочек, «красных»)</option>
+                    <option value="deutan">Дейтеранопия (нет M-колбочек, «зелёных»)</option>
+                    <option value="tritan">Тританопия (нет S-колбочек, «синих»)</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>3. Режим помощи</label>
+                <select id="modeSelect">
+                    <option value="daltonize">Дальтонизация (перенос потерянной разницы)</option>
+                    <option value="enhance">Усиление проблемных оттенков</option>
+                    <option value="normal">Оригинал</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>Сила коррекции: <span id="strengthVal">85%</span></label>
+                <input type="range" id="strengthRange" min="10" max="100" value="85">
+            </div>
+        </div>
+    </div>
+
+    <div class="workspace">
+        <div class="canvas-wrap">
+            <canvas id="viewCanvas" width="600" height="300"></canvas>
+            <div class="hint">Наведите курсор на картинку — справа появится настоящий цвет, его симуляция и описание восприятия.</div>
+            <div style="margin-top: 0.8rem;">
+                <button id="downloadBtn" disabled>Скачать обработанное PNG</button>
+            </div>
+        </div>
+
+        <div class="inspector">
+            <div class="swatches">
+                <div class="swatch-box">
+                    <div class="swatch" id="swatchReal" style="background:#eee;"></div>
+                    Реальный цвет
+                </div>
+                <div class="swatch-box">
+                    <div class="swatch" id="swatchSim" style="background:#eee;"></div>
+                    Как видит ваш тип
+                </div>
+            </div>
+            <div class="color-name" id="colorName">Наведите на фото</div>
+            <div class="meta" id="colorMeta">
+                Здесь будет показано название настоящего цвета, его код и описание восприятия при выбранном типе дальтонизма.
+            </div>
+        </div>
+    </div>
+
+    <canvas id="origCanvas"></canvas>
+
+    <script src="colorsim.js"></script>
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const typeSelect = document.getElementById('typeSelect');
+        const modeSelect = document.getElementById('modeSelect');
+        const strengthRange = document.getElementById('strengthRange');
+        const strengthVal = document.getElementById('strengthVal');
+        const viewCanvas = document.getElementById('viewCanvas');
+        const origCanvas = document.getElementById('origCanvas');
+        const viewCtx = viewCanvas.getContext('2d', { willReadFrequently: true });
+        const origCtx = origCanvas.getContext('2d', { willReadFrequently: true });
+        const downloadBtn = document.getElementById('downloadBtn');
+        const swatchReal = document.getElementById('swatchReal');
+        const swatchSim = document.getElementById('swatchSim');
+        const colorName = document.getElementById('colorName');
+        const colorMeta = document.getElementById('colorMeta');
+
+        let loadedImage = null;
+
+        function updateLabels() {
+            strengthVal.textContent = strengthRange.value + '%';
+        }
+
+        strengthRange.addEventListener('input', () => {
+            updateLabels();
+            if (loadedImage) render();
+        });
+
+        typeSelect.addEventListener('change', () => { if (loadedImage) render(); });
+        modeSelect.addEventListener('change', () => { if (loadedImage) render(); });
+
+        fileInput.addEventListener('change', () => {
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            const img = new Image();
+            img.onload = () => {
+                loadedImage = img;
+                downloadBtn.disabled = false;
+                render();
+            };
+            img.src = URL.createObjectURL(file);
+        });
+
+        function render() {
+            if (!loadedImage) return;
+
+            const w = loadedImage.naturalWidth;
+            const h = loadedImage.naturalHeight;
+            viewCanvas.width = w;
+            viewCanvas.height = h;
+            origCanvas.width = w;
+            origCanvas.height = h;
+
+            origCtx.fillStyle = '#ffffff';
+            origCtx.fillRect(0, 0, w, h);
+            origCtx.drawImage(loadedImage, 0, 0, w, h);
+
+            viewCtx.fillStyle = '#ffffff';
+            viewCtx.fillRect(0, 0, w, h);
+            viewCtx.drawImage(loadedImage, 0, 0, w, h);
+
+            const mode = modeSelect.value;
+            if (mode !== 'normal') {
+                const frame = viewCtx.getImageData(0, 0, w, h);
+                processImageData(frame, {
+                    mode: mode,
+                    type: typeSelect.value,
+                    strength: parseInt(strengthRange.value, 10) / 100
+                });
+                viewCtx.putImageData(frame, 0, 0);
+            }
+        }
+
+        function rgbToHex(r, g, b) {
+            return "#" + [r, g, b].map(v => v.toString(16).padStart(2, "0")).join("").toUpperCase();
+        }
+
+        function inspectAt(event) {
+            if (!loadedImage) return;
+
+            const rect = viewCanvas.getBoundingClientRect();
+            const scaleX = viewCanvas.width / rect.width;
+            const scaleY = viewCanvas.height / rect.height;
+
+            const x = Math.floor((event.clientX - rect.left) * scaleX);
+            const y = Math.floor((event.clientY - rect.top) * scaleY);
+
+            if (x < 0 || y < 0 || x >= origCanvas.width || y >= origCanvas.height) return;
+
+            const data = origCtx.getImageData(x, y, 1, 1).data;
+            const r = data[0], g = data[1], b = data[2];
+            const type = typeSelect.value;
+
+            const name = getColorName(r, g, b);
+            const hex = rgbToHex(r, g, b);
+            const [hue, sat, lum] = rgbToHsl(r, g, b);
+
+            const sim = simulateByTables(r, g, b, type);
+            const perception = getPerceptionDescription(r, g, b, type);
+
+            swatchReal.style.background = `rgb(${r},${g},${b})`;
+            swatchSim.style.background = `rgb(${sim[0]},${sim[1]},${sim[2]})`;
+            colorName.textContent = name;
+            colorMeta.innerHTML =
+                `Настоящий цвет: <b>${name}</b><br>` +
+                `RGB: ${r}, ${g}, ${b} · HEX: ${hex}<br>` +
+                `HSL: ${Math.round(hue)}°, ${Math.round(sat)}%, ${Math.round(lum)}%<br><br>` +
+                `<b>Восприятие при вашем типе:</b><br>` +
+                `<span style="color:#374151;">${perception}</span>`;
+        }
+
+        viewCanvas.addEventListener('mousemove', inspectAt);
+        viewCanvas.addEventListener('click', inspectAt);
+
+        downloadBtn.addEventListener('click', () => {
+            if (!loadedImage) return;
+            const link = document.createElement('a');
+            link.download = `colorblind-${typeSelect.value}-${modeSelect.value}.png`;
+            link.href = viewCanvas.toDataURL('image/png');
+            link.click();
+        });
+
+        updateLabels();
+    </script>
+</body>
+</html>
